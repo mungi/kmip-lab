@@ -111,10 +111,10 @@ dmypy.json
 *.sqlite3
 
 # Encryption/Decryption artifacts
-client/contents/encrypted/*
-client/contents/decrypted/*
-!client/contents/encrypted/.gitkeep
-!client/contents/decrypted/.gitkeep
+client/**/contents/encrypted/*
+client/**/contents/decrypted/*
+!client/**/contents/encrypted/.gitkeep
+!client/**/contents/decrypted/.gitkeep
 
 # Key management files
 key_metadata.json

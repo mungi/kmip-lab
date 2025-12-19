@@ -21,33 +21,36 @@ KMIP(Key Management Interoperability Protocol) 서버와 클라이언트를 활�
 
 ```
 pykmip-lab/
-├── certs/                          # TLS 인증서 파일들
-│   ├── ca.crt                     # CA 인증서
-│   ├── ca.key                     # CA 개인키
-│   ├── server.crt                 # 서버 인증서
-│   ├── server.key                 # 서버 개인키
-│   ├── client.crt                 # 클라이언트 인증서
-│   └── client.key                 # 클라이언트 개인키
-├── server/                        # KMIP 서버 관련 파일
-│   ├── server.conf               # 서버 설정 파일
-│   ├── kmip.db                   # SQLite 데이터베이스
-│   └── policies/                 # 서버 정책 파일들
-└── client/                        # 클라이언트 애플리케이션
-    ├── contents/                # 파일 암호화/복호화 콘텐츠
-    │   ├── original/            # 원본 파일들
-    │   │   └── sample.jpg
-    │   ├── encrypted/           # 암호화된 파일들
-    │   │   └── sample.jpg.enc
-    │   └── decrypted/           # 복호화된 파일들
-    │       └── sample.jpg
-    ├── poc/                     # 개념 증명 (POC) 버전
-    │   ├── kmip_client.py       # 기본 KMIP 클라이언트
-    │   ├── encrypt.py           # 기본 AES256-CBC 암호화
-    │   └── decrypt.py           # 기본 AES256-CBC 복호화
-    └── advanced/                # 보안 강화 버전
-        ├── encrypt_gcm.py       # GCM 암호화 (Phase 1)
-        ├── decrypt_gcm.py       # GCM 복호화 (Phase 1-3)
-        └── key_manager.py       # 키 로테이션 관리 (Phase 2)
+├── README.md
+├── .gitignore
+├── generate_certs.sh                 # (로컬) TLS 인증서 생성 스크립트
+├── certs/                            # (로컬 생성 / Git 미포함)
+│   ├── ca.crt                        # CA 인증서
+│   ├── ca.key                        # CA 개인키
+│   ├── server.crt                    # 서버 인증서
+│   ├── server.key                    # 서버 개인키
+│   ├── client.crt                    # 클라이언트 인증서
+│   └── client.key                    # 클라이언트 개인키
+├── server/                           # KMIP 서버 설정
+│   └── server.conf                   # 서버 설정 파일
+└── client/                           # 클라이언트 애플리케이션
+    ├── README.md
+    ├── poc/                          # 개념 증명 (POC) 버전
+    │   ├── kmip_client.py            # 기본 KMIP 클라이언트
+    │   ├── encrypt.py                # 기본 AES256-CBC 암호화
+    │   ├── decrypt.py                # 기본 AES256-CBC 복호화
+    │   └── contents/
+    │       ├── original/             # 원본 파일들 (예: sample.jpg)
+    │       ├── encrypted/            # 암호화 결과 (gitkeep만 추적)
+    │       └── decrypted/            # 복호화 결과 (gitkeep만 추적)
+    └── advanced/                     # 보안 강화 버전 (Phase 1~3)
+        ├── encrypt_gcm.py            # GCM 암호화
+        ├── decrypt_gcm.py            # GCM 복호화
+        ├── key_manager.py            # 키 로테이션/메타데이터
+        └── contents/
+            ├── original/
+            ├── encrypted/
+            └── decrypted/
 ```
 
 ## 🛠️ 사전 준비사항
@@ -87,15 +90,12 @@ source .venv/bin/activate
 
 # 의존성 설치
 uv pip install pykmip
-
-# TLS 인증서 확인 (프로젝트에 포함됨)
-ls certs/*.crt certs/*.key
 ```
 
 ### 🔒 TLS 보안 연결
 
-이 프로젝트는 **TLS 1.2 인증서를 통한 보안 연결이 필수**입니다.
-프로젝트에 포함된 인증서 파일을 사용하여 안전한 KMIP 통신을 수행합니다.
+이 프로젝트는 TLS 설정(`server/server.conf`)을 포함하고 있으며, **실제 인증서 파일은 Git에 포함되지 않습니다.**
+로컬에서 `certs/`를 생성하고 인증서를 만든 뒤 사용하는 것을 권장합니다.
 
 ### 3. TLS 인증서 생성
 
@@ -104,11 +104,14 @@ ls certs/*.crt certs/*.key
 **권장 방법 - 자동 생성 스크립트 사용:**
 ```bash
 # 프로젝트 루트에서 실행
+mkdir -p certs
 ./generate_certs.sh
 ```
 
 **수동 생성 방법:**
 ```bash
+mkdir -p certs
+
 # CA 인증서 생성
 openssl genrsa -out certs/ca.key 4096
 openssl req -x509 -new -nodes -key certs/ca.key -sha256 -days 3650 \
@@ -146,7 +149,7 @@ openssl x509 -req -in certs/client.csr -CA certs/ca.crt -CAkey certs/ca.key \
 
 ### 1. KMIP 서버 시작
 
-프로젝트 루트에서 가상환경을 활성화한 후, 서버 디렉토리로 이동하여 실행합니다:
+프로젝트 루트에서 가상환경을 활성화한 후, `server/` 디렉토리에서 실행합니다:
 
 ```bash
 # 프로젝트 루트에서 가상환경 활성화 (아직 활성화하지 않은 경우)
@@ -157,7 +160,7 @@ cd server
 uv run pykmip-server -f server.conf -l ./server.log -d ./kmip.db
 ```
 
-서버가 백그라운드에서 실행되며 포트 5696에서 KMIP 요청을 대기합니다.
+서버가 포트 5696에서 KMIP 요청을 대기합니다. (`server.log`, `kmip.db`는 실행 중 생성되며 Git에 포함되지 않습니다.)
 
 ### 2. 서버 설정 파일 (server.conf)
 
@@ -165,6 +168,7 @@ uv run pykmip-server -f server.conf -l ./server.log -d ./kmip.db
 [server]
 hostname = 127.0.0.1
 port = 5696
+# 인증서 파일들이 없을 경우 TLS 없이 실행됩니다
 certificate_path = ../certs/server.crt
 key_path = ../certs/server.key
 ca_path = ../certs/ca.crt
@@ -172,6 +176,8 @@ auth_suite = TLS1.2
 enable_tls_client_auth = False
 policy_path = policies
 ```
+
+`policy_path = policies`를 사용하려면 `server/policies` 디렉토리를 준비해야 합니다. (정책을 사용하지 않는다면 해당 설정을 환경에 맞게 조정하세요.)
 
 ## 🧪 테스트 클라이언트 실행
 
